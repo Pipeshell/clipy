@@ -11,7 +11,7 @@ __all__ = [
     "Command",
     "Center",
     "init",
-    "argv"
+    "argv",
     "HelpFormatter"
 ]
 
@@ -180,7 +180,13 @@ def argv(command_line: str) -> list[str]:
             elif c == '\\':
                 state.change(_State.ESCAPE)
             elif c == ' ':
-                tokens.append[buffer]
+                if "=" not in buffer:
+                    tokens.append(buffer)
+                else:
+                    idx_equal = buffer.index("=")
+                    tokens.append(buffer[0 : idx_equal]) 
+                    tokens.append(buffer[idx_equal + 1 :])
+                buffer = ""
             else:
                 buffer += c 
 

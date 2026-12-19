@@ -12,7 +12,10 @@ __all__ = [
     "Center",
     "init",
     "argv",
-    "HelpFormatter"
+    "HelpFormatter",
+    "InteractiveArgumentParser",
+    "HelpRequested",
+    "ArgumentParserError"
 ]
 
 # ========================================
@@ -20,6 +23,44 @@ __all__ = [
 # ========================================
 
 SYSTEM_GROUP = "system"         # Default group to store commands without any groups
+
+# ========================================
+# ----------    Exceptions      ----------
+# ========================================
+
+class HelpRequested(Exception):
+    pass
+
+class ArgumentParserError(Exception):
+    pass
+
+# ========================================
+# ----------    Argument Class  ----------
+# ========================================
+
+class InteractiveArgumentParser(argparse.ArgumentParser):
+    """
+        The InteractiveArgumentParser class is a subclass of argparse.ArgumentParser that provides an interactive command-line interface for parsing arguments. 
+        It extends the functionality of the standard ArgumentParser by allowing users to input commands interactively and handle errors gracefully.
+        Unlike argparse.ArgumentParser, when you call `help` to check a command, it will not exit.
+
+        Methods:
+            - `exit(self, status=0, message=None):` \n
+                Overrides the exit method to print a message before exiting.
+            - `error(self, message):` \n
+                Overrides the error method to print usage information and an error message.
+    """
+
+    def exit(self, status = 0, message = None):
+        if status == 0:
+            raise HelpRequested()
+
+        raise ArgumentParserError(message or "Argument parsing failed")
+
+    def error(self, message):
+        self.print_usage()
+        self._print_message(f"Error: {message}\n")
+        raise ArgumentParserError(message)
 
 # ========================================
 # ----------    Command Class   ----------
@@ -35,8 +76,6 @@ class Command(ABC):
             - `help`
 
         Methods:
-            - `__init__(self, name_command: str, help: str):` \n 
-                Initializes the command with a name and help description.
             - `_build_parser(self) -> argparse.ArgumentParser:` \n
                 Abstract method to build the argument parser for the command. Must be implemented by subclasses.
             - `_run(self, args: argparse.Namespace) -> int:` \n 
@@ -75,8 +114,18 @@ class Command(ABC):
             Returns:
                 The number of errors
         """
+        # parser = self._build_parser()
+        # args = parser.parse_args(argv)
+        # return self._run(args)
+
         parser = self._build_parser()
-        args = parser.parse_args(argv)
+
+        try:
+            args = parser.parse_args(argv)
+        except HelpRequested:
+            return 0
+        except ArgumentParserError:
+            return 1
         return self._run(args)
 
 # ========================================
@@ -90,8 +139,6 @@ class Center(object):
             - `name_center`
         
         Methods:
-            - `__init__(self, name_center: str):` \n
-                Initializes the command center with a name and an empty command registry.
             - `register(self, command: Command):` \n
                 Registers a command with the command center.
             - `unregistered(self, name_command: str):` \n
@@ -227,6 +274,26 @@ def argv(command_line: str) -> list[str]:
 # ----------    Helper Formatting Class     ----------
 # ====================================================
 class HelpFormatter(object):
+    """
+        The HelpFormatter class is responsible for formatting and displaying help information for commands registered in a command center. 
+        It provides methods to group commands, display usage information, and format descriptions.
+
+        Parameters:
+            - `center`
+            - `usage`
+            - `description`
+            - `group`
+            - `throw`
+        
+        Methods:
+            - `group_by(self, name_group: str | None = None, item: dict = {}):` \n
+                Groups a command under a specified group.
+            - `groups(self, name_group: str, *commands: Command):` \n
+                Groups multiple commands under a specified group.
+            - `show(self, **kwargs):` \n
+                Displays the help information, including usage, description, and commands.
+    """
+
     def __init__(self, 
                  center: Center, 
                  usage: str | tuple[str] | None = None, 
@@ -301,6 +368,13 @@ class HelpFormatter(object):
                 self._dict_help[name_group] = item 
 
     def group_by(self, name_group: str, command: Command):
+        """
+        Groups a command under a specified group.
+
+        Args:
+            name_group (str): The name of the group to which the command belongs.
+            command (Command): The command to be grouped.
+        """
         item = {command._name_command : command._help}
 
         if not self._group: 
@@ -318,13 +392,29 @@ class HelpFormatter(object):
                     
             self._group_by(name_group, item)
 
-    def groups(self, name_group: str, *commands: Command):   
+    def groups(self, name_group: str, *commands: Command):  
+        """
+            Groups multiple commands under a specified group.
+
+            Args:
+                name_group (str): The name of the group to which the commands belong.
+                *commands (Command): The commands to be grouped.
+        """
         for idx, command in enumerate(commands):
             if not isinstance(command, Command):
                 raise TypeError(f"Command at {idx} is not a Command: {type(command)} != Command")
             self.group_by(name_group, command)
 
     def show(self, **kwargs):
+        """
+            Displays the help information, including usage, description, and commands.
+
+            Args:
+                **kwargs: Optional keyword arguments for formatting the output.
+                    - `left (int)`: The number of spaces to indent the output (default: 2).
+                    - `margin_bottom (int)`: The number of blank lines to print after each section (default: 1).
+                    - `line_height (int)`: The number of blank lines to print between lines of output (default: 1).
+        """
         left = kwargs.get("left", 2)
         margin_bottom = kwargs.get("margin_bottom", 1)
         line_height = kwargs.get("line_height", 1)

@@ -9,7 +9,7 @@ class SumCommand(clipy.Command):
         )
 
     def _build_parser(self):
-        parser = argparse.ArgumentParser(
+        parser = clipy.InteractiveArgumentParser(
             prog=f"clipy {self._name_command}",
             description=self._help
         )
@@ -17,6 +17,8 @@ class SumCommand(clipy.Command):
         return parser
 
     def _run(self, args):
+        if args is None:
+            return -1
         print(sum(args.nums))
         return 0
 
@@ -36,6 +38,8 @@ class MutilCommand(clipy.Command):
         return parser
 
     def _run(self, args):
+        if args is None:
+            return -1
         result = 1
         for n in args.nums:
             result *= n

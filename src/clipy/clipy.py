@@ -1,4 +1,5 @@
 import argparse
+from typing import overload
 from abc import ABC
 from enum import Enum
 
@@ -6,7 +7,7 @@ from enum import Enum
 # ----------    Information     ----------
 # ========================================
 
-__version__ = "1.0"
+__version__ = "0.1.0"
 __all__ = [
     "Command",
     "Center",
@@ -14,6 +15,12 @@ __all__ = [
     "argv",
     "HelpFormatter"
 ]
+
+# ========================================
+# ----------    Utilities       ----------
+# ========================================
+
+SYSTEM_GROUP = "system"         # Default group to store commands without any groups
 
 # ========================================
 # ----------    Command Class   ----------
@@ -126,6 +133,12 @@ class Center(object):
             raise ex 
 
     def get(self, name_command: str) -> Command:
+        """
+            Retrieves a registered command by its name.
+
+            Returns:
+                An instance of the `Command` class corresponding to the specified name.
+        """
         return self._commands[name_command]
 
 # ========================================================
@@ -215,4 +228,97 @@ def argv(command_line: str) -> list[str]:
 # ----------    Helper Formatting Class     ----------
 # ====================================================
 class HelpFormatter(object):
-    pass 
+    def __init__(self, 
+                 center: Center, 
+                 usage: str | None = None, 
+                 description: str | list[str] | None = None, 
+                 group: bool = False, 
+                 throw: bool = False):
+        self._center = center
+        self._usage = usage
+        self._description = description
+        self._group = group
+        self._throw = throw
+        self._dict_help = { SYSTEM_GROUP : {} }
+
+    def _line_height(self, height: int):
+        for _ in range(height):
+            print()
+
+    def _print_usage(self, left: int = 1, margin_bottom: int = 0):
+        if self._usage is None:
+            print("USAGE: [None]")
+        else:
+            print(f"USAGE:{self._usage.ljust(left)}")
+
+        self._line_height(margin_bottom)
+
+    def _print_description(self, left: int = 1, line_height: int = 0, margin_bottom: int = 1):
+        if self._description is None:
+            print("DESCRIPTIONS: [None]")
+        elif type(self._description) is str:
+            print(f"DESCRIPTIONS:{self._description.ljust(left)}")
+        elif type(self._description) is list:
+            print("DESCRIPTIONS:")
+            self._line_height(line_height)
+            for desc in self._description:
+                print(f"{''.ljust(left)}- {desc}")
+                self._line_height(line_height)
+
+        self._line_height(margin_bottom)
+
+    def _print_commands(self, left: int = 1, line_height: int = 0, margin_bottom: int = 1):
+        print("COMMANDS:")
+        self._line_height(line_height)
+        if self._group:
+            for name_command, help in self._dict_help.items():
+                print(f"{''.ljust(left)}- {name_command}:{''.ljust(left)}{help}")
+                self._line_height(line_height) 
+        else:
+            for group in self._dict_help:
+                print(group)
+                self._line_height(line_height)
+                for name_command, help in self._dict_help[group].items():
+                    print(f"{''.ljust(left)}- {name_command}:{''.ljust(left)}{help}")
+                    self._line_height(line_height) 
+
+        self._line_height(line_height)
+
+    def _group_by(self, name_group: str | None = None, item: dict = {}):
+        if name_group is None:
+            self._dict_help[SYSTEM_GROUP] |= item 
+        else:
+            if name_group in self._dict_help:
+                self._dict_help[name_group] |= item
+            else:
+                self._dict_help[name_group] = item 
+
+    def group_by(self, name_group: str, command: Command):
+        item = {command._name_command : command._help}
+
+        if not self._group: 
+            self._group_by(None, item)
+        else:
+            # Check if the command exists to create a group
+            try:
+                self._center.get(command._name_command)
+            except KeyError as ke:
+                if self._throw:
+                    raise ke
+                else:
+                    print(f"KeyError: The command {command._name_command!r} is unregistered in the center database"
+                        "Hint: try to registe the command before call the command")
+                    
+            self._group_by(name_group, item)
+
+    @overload
+    def group_by(self, name_group: str, *commands: Command):   
+        for idx, command in enumerate(command):
+            if type(command) is not Command:
+                raise TypeError(f"Command at {idx} is not a Command: {type(command)} != Command")
+            self.group_by(name_group, command)
+
+    def show(self, **kwargs):
+        self._print_usage(kwargs["left"], kwargs["margin_bottom"])
+        self._print_description(kwargs["left"], kwargs["line_height"], kwargs["margin_bottom"])
+        self._print_description(kwargs["left"], kwargs["line_height"], kwargs["margin_bottom"])

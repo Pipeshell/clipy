@@ -1,5 +1,4 @@
 import argparse
-from typing import overload
 from abc import ABC
 from enum import Enum
 
@@ -230,7 +229,7 @@ def argv(command_line: str) -> list[str]:
 class HelpFormatter(object):
     def __init__(self, 
                  center: Center, 
-                 usage: str | None = None, 
+                 usage: str | tuple[str] | None = None, 
                  description: str | list[str] | None = None, 
                  group: bool = False, 
                  throw: bool = False):
@@ -245,15 +244,20 @@ class HelpFormatter(object):
         for _ in range(height):
             print()
 
-    def _print_usage(self, left: int = 1, margin_bottom: int = 0):
+    def _print_usage(self, left: int, margin_bottom: int):
+        print()
         if self._usage is None:
             print("USAGE: [None]")
+        if type(self._usage) is tuple:
+            print(f"USAGE:{''.ljust(left)}{self._usage[0]}")
+            for i in range(1, len(self._usage)):
+                print(f"{''.ljust(6 + left)}{self._usage[i]}")
         else:
-            print(f"USAGE:{self._usage.ljust(left)}")
+            print(f"USAGE:{''.ljust(left)}{self._usage}")
 
         self._line_height(margin_bottom)
 
-    def _print_description(self, left: int = 1, line_height: int = 0, margin_bottom: int = 1):
+    def _print_description(self, left: int, line_height: int, margin_bottom: int):
         if self._description is None:
             print("DESCRIPTIONS: [None]")
         elif type(self._description) is str:
@@ -267,10 +271,10 @@ class HelpFormatter(object):
 
         self._line_height(margin_bottom)
 
-    def _print_commands(self, left: int = 1, line_height: int = 0, margin_bottom: int = 1):
+    def _print_commands(self, left: int, line_height: int, margin_bottom: int):
         print("COMMANDS:")
         self._line_height(line_height)
-        if self._group:
+        if not self._group:
             for name_command, help in self._dict_help.items():
                 print(f"{''.ljust(left)}- {name_command}:{''.ljust(left)}{help}")
                 self._line_height(line_height) 
@@ -282,9 +286,12 @@ class HelpFormatter(object):
                     print(f"{''.ljust(left)}- {name_command}:{''.ljust(left)}{help}")
                     self._line_height(line_height) 
 
-        self._line_height(line_height)
+        self._line_height(margin_bottom)
 
     def _group_by(self, name_group: str | None = None, item: dict = {}):
+        if item is None:
+            raise TypeError("Item should not be a None")
+        
         if name_group is None:
             self._dict_help[SYSTEM_GROUP] |= item 
         else:
@@ -306,19 +313,22 @@ class HelpFormatter(object):
                 if self._throw:
                     raise ke
                 else:
-                    print(f"KeyError: The command {command._name_command!r} is unregistered in the center database"
+                    print(f"KeyError: The command {command._name_command!r} is unregistered in the center database. "
                         "Hint: try to registe the command before call the command")
                     
             self._group_by(name_group, item)
 
-    @overload
-    def group_by(self, name_group: str, *commands: Command):   
-        for idx, command in enumerate(command):
-            if type(command) is not Command:
+    def groups(self, name_group: str, *commands: Command):   
+        for idx, command in enumerate(commands):
+            if not isinstance(command, Command):
                 raise TypeError(f"Command at {idx} is not a Command: {type(command)} != Command")
             self.group_by(name_group, command)
 
     def show(self, **kwargs):
-        self._print_usage(kwargs["left"], kwargs["margin_bottom"])
-        self._print_description(kwargs["left"], kwargs["line_height"], kwargs["margin_bottom"])
-        self._print_description(kwargs["left"], kwargs["line_height"], kwargs["margin_bottom"])
+        left = kwargs.get("left", 2)
+        margin_bottom = kwargs.get("margin_bottom", 1)
+        line_height = kwargs.get("line_height", 1)
+
+        self._print_usage(left, margin_bottom)
+        self._print_description(left, line_height, margin_bottom)
+        self._print_commands(left, line_height, margin_bottom)

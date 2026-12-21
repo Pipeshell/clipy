@@ -298,7 +298,7 @@ class HelpFormatter(object):
                  center: Center, 
                  usage: str | tuple[str] | None = None, 
                  description: str | list[str] | None = None, 
-                 group: bool = False, 
+                 group: bool = True, 
                  throw: bool = False):
         self._center = center
         self._usage = usage

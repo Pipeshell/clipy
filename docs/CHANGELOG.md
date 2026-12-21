@@ -16,9 +16,7 @@ How to maintain this file:
 
 ## [Unreleased]
 
-<!-- Changes that are on `develop` but not released yet go here. -->
-
-## [0.1.0] - TODO: release date (2026-12-19)
+## [0.1.0] - 2026-12-19
 
 First alpha release.
 
@@ -44,6 +42,16 @@ First alpha release.
 
 - Entering `help` (or `--help`) for a command no longer exits the whole program. Pass
   `InteractiveArgumentParser` as the command's parser to get this behavior.
+
+## [0.1.1] - 2026-12-21
+
+### Change
+
+- `HelpFormatter(..., group, ...)`: Change the arg group from `False` into `True`
+
+### Remove
+
+- `USAGE.md`: Remove file `USAGE.md`
 
 [Unreleased]: https://github.com/Pipeshell/clipy/compare/v0.1.0...develop
 [0.1.0]: https://github.com/Pipeshell/clipy/releases/tag/v0.1.0
